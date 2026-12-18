@@ -73,15 +73,7 @@ const hasPromotionalRemarkLink = (item: Jin10RawItem) => item.remark?.some((rema
 
 /** Drop type 1/2, extras.ad, VIP/`lock`, tv.jin10.com and qihuo…articleDetail remarks, and teaser copy (`点击查看`, `>>`, trailing `》`, short `……` without `【`). */
 export const isJin10PromotionalItem = (item: Jin10RawItem) => {
-    if (item.type === 1 || item.type === 2) {
-        return true;
-    }
-
-    if (item.extras?.ad || hasPromotionalRemarkLink(item)) {
-        return true;
-    }
-
-    if (item.data?.lock || (item.data?.vip_level ?? 0) > 0) {
+    if (item.type === 1 || item.type === 2 || item.extras?.ad || hasPromotionalRemarkLink(item) || item.data?.lock || (item.data?.vip_level ?? 0) > 0) {
         return true;
     }
 
@@ -89,11 +81,7 @@ export const isJin10PromotionalItem = (item: Jin10RawItem) => {
     const summary = item.summary ?? content;
     const title = getRawTitle(item);
 
-    if (content.includes('点击查看')) {
-        return true;
-    }
-
-    if (content.includes('>>') || content.endsWith('》')) {
+    if (content.includes('点击查看') || content.includes('>>') || content.endsWith('》')) {
         return true;
     }
 
@@ -109,11 +97,7 @@ export const isJin10PromotionalItem = (item: Jin10RawItem) => {
         return true;
     }
 
-    if (!hasTextContent(title)) {
-        return true;
-    }
-
-    if (isPureImageContent(summary)) {
+    if (!hasTextContent(title) || isPureImageContent(summary)) {
         return true;
     }
 

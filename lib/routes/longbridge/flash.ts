@@ -2,7 +2,7 @@ import type { DataItem, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { compareDates, parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 import { API_BASE, API_HEADERS, cleanText, fetchOfficialRssItems, FLASH_GUID_PREFIX, getFlashMergeKey, getNewsId, officialNewsLink } from './utils';
@@ -70,20 +70,11 @@ function normalizeMarket(raw?: string): string {
     return Object.hasOwn(MARKET_MAP, key) ? key : 'all';
 }
 
-function getItemTime(item: DataItem): number {
-    if (!item.pubDate) {
-        return 0;
-    }
-    const date = item.pubDate instanceof Date ? item.pubDate : parseDate(item.pubDate as string | number | Date);
-    const time = date.getTime();
-    return Number.isNaN(time) ? 0 : time;
-}
-
 function buildItem(item): DataItem | undefined {
     const id = getNewsId(item.url, item.id);
     const title = cleanText(item.title) || cleanText(item.description);
     const publishedAt = Number(item.publish_at);
-    if (!id || !title || !Number.isFinite(publishedAt)) {
+    if (!id || !title || Number.isNaN(publishedAt) || publishedAt === Infinity || publishedAt === -Infinity) {
         return undefined;
     }
     const link = officialNewsLink(id) || cleanText(item.url) || `https://m.lbctrl.com/news/post/${id}`;
@@ -113,7 +104,7 @@ function buildItem(item): DataItem | undefined {
 function mergeItems(items: DataItem[]): DataItem[] {
     const seen = new Set<string>();
     return items
-        .toSorted((a, b) => getItemTime(b) - getItemTime(a))
+        .toSorted((a, b) => compareDates(b.pubDate, a.pubDate))
         .filter((item) => {
             const key = getFlashMergeKey(item);
             if (!key || seen.has(key)) {

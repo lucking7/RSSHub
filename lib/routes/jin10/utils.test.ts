@@ -73,4 +73,20 @@ describe('mapClassicJin10FlashItem', () => {
         expect(item.enclosure_type).toBe('image/png');
         expect(item.description).toContain('上证指数短线拉升。');
     });
+
+    test('uses an image fallback title for picture-only flashes', () => {
+        const item = mapClassicJin10FlashItem(
+            {
+                id: '2',
+                time: '2026-08-29 00:00:00',
+                data: {
+                    pic: 'https://cdn.example.com/chart.png',
+                },
+            },
+            { guidPrefix: 'jin10:category:' }
+        );
+
+        expect(item.title).toBe('[图片]');
+        expect(item.enclosure_url).toBe('https://cdn.example.com/chart.png');
+    });
 });

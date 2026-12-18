@@ -6,7 +6,8 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data, DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
+import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 import { renderSectorAndStockCards } from '../_finance/stock-card';
@@ -80,16 +81,15 @@ export const route: Route = {
 
 | 看盘  | 公司         | 解读    | 加红 | 推送  | 提醒   | 基金 | 港股 | 港美股 |
 | ----- | ------------ | ------- | ---- | ----- | ------ | ---- | ---- | ------ |
-| watch | announcement | explain | red  | jpush | remind | fund | hk   | hk\\_us |`,
+| watch | announcement | explain | red  | jpush | remind | fund | hk   | hk_us  |`,
 };
 
 async function handler(ctx: Context): Promise<Data> {
     const category = ctx.req.param('category') ?? '';
+    const limit = getRouteLimit(ctx, 50);
     if (category && !Object.hasOwn(categories, category)) {
         throw new InvalidParameterError(`Invalid category: "${category}". Supported categories are: ${Object.keys(categories).join(', ')}.`);
     }
-    const limitQuery = ctx.req.query('limit');
-    const limit = limitQuery ? Number.parseInt(limitQuery) : 50;
 
     const currentUrl = `${rootUrl}/telegraph`;
 
@@ -146,7 +146,7 @@ async function handler(ctx: Context): Promise<Data> {
             const rssItem: DataItem = applySourceImportance(
                 {
                     title,
-                    link: item.shareurl,
+                    link: item.shareurl || `${rootUrl}/detail/${item.id}`,
                     description,
                     pubDate: parseDate(item.ctime, 'X'),
                     category: [...subjectCategories, ...stockNameCategories],

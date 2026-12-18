@@ -4,7 +4,7 @@ import cache from '@/utils/cache';
 import got from '@/utils/got';
 
 import { attachJin10HotLabels } from './hot';
-import { FLASH_DETAIL_PREFIX, mapClassicJin10FlashItem } from './utils';
+import { extractFlashData, FLASH_DETAIL_PREFIX, hasFlashContent, mapClassicJin10FlashItem } from './utils';
 
 export const route: Route = {
     path: '/category/:id',
@@ -169,7 +169,7 @@ export const route: Route = {
 async function handler(ctx) {
     const id = ctx.req.param('id');
     const data = await cache.tryGet(
-        `jin10:aa:${id}`,
+        `jin10:category:${id}`,
         async () => {
             const { data: response } = await got('https://4a735ea38f8146198dc205d2e2d1bd28.z3c.jin10.com/flash', {
                 headers: {
@@ -182,7 +182,7 @@ async function handler(ctx) {
                     classify: `[${id}]`,
                 },
             });
-            return attachJin10HotLabels(response.data.filter((item) => item.type !== 1));
+            return attachJin10HotLabels(extractFlashData(response).filter((item) => hasFlashContent(item)));
         },
         1,
         false

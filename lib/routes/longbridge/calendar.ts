@@ -1,7 +1,7 @@
 import type { Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 import { API_BASE, API_HEADERS_JSON } from './utils';
 
@@ -69,8 +69,8 @@ export const route: Route = {
     ],
 };
 
-function formatDate(d: Date): string {
-    return d.toISOString().slice(0, 10);
+function formatDate(d: Temporal.PlainDate): string {
+    return d.toString();
 }
 
 function renderInfo(info: any): string {
@@ -130,9 +130,8 @@ async function handler(ctx) {
           ].toSorted((a, b) => a.localeCompare(b))
         : [];
 
-    const now = new Date();
-    const end = new Date(now);
-    end.setDate(end.getDate() + DEFAULT_DAYS);
+    const now = Temporal.Now.plainDateISO('UTC');
+    const end = now.add({ days: DEFAULT_DAYS });
 
     const cacheKey = `longbridge:calendar:${typeKey}:${markets.join(',')}:${formatDate(now)}`;
     const dayList = await cache.tryGet(

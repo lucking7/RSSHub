@@ -2,7 +2,7 @@ import type { Data, DataItem, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { compareDates } from '@/utils/time';
 
 import { CALENDAR_API, CALENDAR_HEADERS, mapUshknewsEventItem, mapUshknewsRiliItem, USHKNEWS_SITE } from './utils';
 
@@ -35,15 +35,6 @@ export const route: Route = {
     description: '美港电讯当日财经日历，合并经济数据（rili）和事件（events）。数据卡带实际 / 预期 / 前值；利多 / 利空 和 重要会写入 category。',
 };
 
-const getItemTime = (item: DataItem): number => {
-    if (!item.pubDate) {
-        return 0;
-    }
-    const date = item.pubDate instanceof Date ? item.pubDate : parseDate(item.pubDate);
-    const time = date.getTime();
-    return Number.isNaN(time) ? 0 : time;
-};
-
 async function handler(): Promise<Data> {
     const items: DataItem[] = await cache.tryGet(
         'ushknews:calendar',
@@ -51,7 +42,7 @@ async function handler(): Promise<Data> {
             const [{ data: riliResponse }, { data: eventsResponse }] = await Promise.all([got(`${CALENDAR_API}/rili`, { headers: CALENDAR_HEADERS }), got(`${CALENDAR_API}/events`, { headers: CALENDAR_HEADERS })]);
             const riliItems = (riliResponse.data ?? []).map((item) => mapUshknewsRiliItem(item)).filter((item): item is DataItem => Boolean(item));
             const eventItems = (eventsResponse.data ?? []).map((item) => mapUshknewsEventItem(item)).filter((item): item is DataItem => Boolean(item));
-            return [...riliItems, ...eventItems].toSorted((a, b) => getItemTime(b) - getItemTime(a));
+            return [...riliItems, ...eventItems].toSorted((a, b) => compareDates(b.pubDate, a.pubDate));
         },
         USHKNEWS_CALENDAR_CACHE_TTL,
         false

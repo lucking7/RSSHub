@@ -116,7 +116,7 @@ describe('kaipanhong and kaipanla news/zhibo', () => {
         const legacy = await data(legacyZhiboRoute);
         expect(legacy).toEqual(modern);
         expect(mockedGot).toHaveBeenCalledTimes(1);
-        expect((mockedGot.mock.calls[0][1] as any).headers).toEqual(expect.objectContaining({ 'User-Agent': appUserAgent }));
+        expect(mockedGot.mock.calls[0][1].headers).toEqual(expect.objectContaining({ 'User-Agent': appUserAgent }));
     });
 
     it('rejects unknown news types including prototype-property parameters', async () => {
@@ -248,11 +248,10 @@ describe('kaipanhong radar', () => {
     const radar = (extra: Record<string, unknown> = {}) => ({ time: validTime, stockid: '600000', status: '1', stock_name: '浦发', content: '事件正文', url: 'https://source.test/radar', ...extra });
 
     it('keeps radar GUID stable across fetch date and separates same-second content', async () => {
-        vi.spyOn(Date, 'now').mockReturnValue(9_999_999_999_999);
         try {
             mockedGot.mockResolvedValueOnce(response({ errcode: 0, date: '2026-09-07', list: [radar()] }));
             const first = (await data(radarRoute)).item[0];
-            expect((mockedGot.mock.calls[0][1] as any).headers).toEqual(expect.objectContaining({ 'User-Agent': appUserAgent }));
+            expect(mockedGot.mock.calls[0][1].headers).toEqual(expect.objectContaining({ 'User-Agent': appUserAgent }));
             cache.clients.memoryCache?.clear();
             mockedGot.mockResolvedValueOnce(response({ errcode: 0, date: '2026-09-08', list: [radar()] }));
             const second = (await data(radarRoute)).item[0];

@@ -2,7 +2,7 @@ import { escapeText } from 'entities';
 
 import type { Route } from '@/types';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/calendar/:section?',
@@ -30,7 +30,7 @@ export const route: Route = {
 
 const rootUrl = 'https://wallstreetcn.com';
 
-const MacrodataSuffix = {
+const macrodataSuffix = {
     CA: 'CA10YR.OTC',
     CN: 'USDCNH.OTC',
     DE: 'DE30.OTC',
@@ -42,9 +42,10 @@ const MacrodataSuffix = {
     US: 'DXY.OTC',
 };
 
-const getMacrodataUrl = (countryId, wscnTicker) => `${rootUrl}/data-analyse/${wscnTicker}/${MacrodataSuffix[countryId]}`;
+const getMacrodataUrl = (countryId, wscnTicker) => `${rootUrl}/data-analyse/${wscnTicker}/${macrodataSuffix[countryId]}`;
 
 const hasValue = (value: unknown) => value !== undefined && value !== null && String(value).trim() !== '' && String(value).trim() !== '-';
+const formatValue = (value?: string | number | null, unit: string = '') => (hasValue(value) ? `${value}${unit}` : '-');
 
 const formatMacrodata = (item) => {
     const country = String(item.country ?? '').trim();
@@ -52,11 +53,12 @@ const formatMacrodata = (item) => {
     const title = !country || event.startsWith(country) ? event : `${country} · ${event}`;
     const previous = hasValue(item.revised) ? item.revised : item.previous;
     const values = [item.actual, item.forecast, previous];
-    const formatValue = (value) => (hasValue(value) ? escapeText(`${value}${item.unit ?? ''}`) : '-');
+    const formatEscapedValue = (value: string | number | null | undefined) => (hasValue(value) ? escapeText(formatValue(value, item.unit ?? '')) : '-');
     const description = [
         `<p>${escapeText(title)}</p>`,
         `<p>重要性：${'★'.repeat(item.importance)}</p>`,
-        ...(values.some(hasValue) ? [`<p>今值：${formatValue(item.actual)}<br/>预期：${formatValue(item.forecast)}<br/>前值：${formatValue(previous)}</p>`] : []),
+        ...(values.some(hasValue) ? [`<p>今值：${formatEscapedValue(item.actual)}<br/>预期：${formatEscapedValue(item.forecast)}<br/>前值：${formatEscapedValue(previous)}</p>`] : []),
+        ...(item.foresight ? [`<p>${escapeText(item.foresight)}</p>`] : []),
     ].join('');
     return { title, description };
 };
@@ -67,13 +69,14 @@ async function handler(ctx) {
     const link = `${rootUrl}/calendar`;
     const apiRootUrl = section === 'macrodatas' ? 'https://api-one-wscn.awtmt.com' : 'https://api-ddc-wscn.awtmt.com';
     const apiUrl = section === 'macrodatas' ? `${apiRootUrl}/apiv1/finance/macrodatas` : `${apiRootUrl}/finance/report/list`;
+    const start = Temporal.Now.zonedDateTimeISO('Asia/Shanghai').startOfDay().epochMilliseconds / 1000;
 
     const response = await ofetch(apiUrl, {
         query:
             section === 'macrodatas'
                 ? {
-                      start: new Date().setHours(0, 0, 0, 0) / 1000,
-                      end: Math.trunc(new Date().setHours(23, 59, 59, 999) / 1000),
+                      start,
+                      end: start + 86399,
                   }
                 : undefined,
     });
@@ -82,7 +85,7 @@ async function handler(ctx) {
         section === 'macrodatas'
             ? response.data.items.map((item) => ({
                   ...formatMacrodata(item),
-                  link: item.uri && MacrodataSuffix[item.country_id] && getMacrodataUrl(item.country_id, item.wscn_ticker),
+                  link: item.uri && macrodataSuffix[item.country_id] && getMacrodataUrl(item.country_id, item.wscn_ticker),
                   guid: item.id,
                   pubDate: parseDate(item.public_date, 'X'),
                   category: item.country,
@@ -92,7 +95,7 @@ async function handler(ctx) {
                   .map((item) => Object.fromEntries(response.data.fields.map((field, index) => [field, item[index]])))
                   .map((item) => ({
                       title: `${item.company_name} ${item.observation_date}`,
-                      description: `${item.code} ${item.company_name} ${item.observation_date} 预期EPS: ${item.eps_estimate === 0 ? '-' : item.eps_estimate} 实际EPS: ${item.reported_eps === 0 ? '-' : item.reported_eps} 差异度: ${item.surprise === 0 || item.surprise === -1 ? '-' : (item.surprise * 100).toFixed(2) + '%'}`,
+                      description: `${item.code} 预期EPS: ${formatValue(item.eps_estimate)} 实际EPS: ${formatValue(item.reported_eps)} 差异度: ${!hasValue(item.surprise) || item.surprise === -1 ? '-' : (item.surprise * 100).toFixed(2) + '%'}`,
                       link,
                       guid: item.id,
                       pubDate: parseDate(item.public_date, 'X'),
@@ -104,5 +107,6 @@ async function handler(ctx) {
         item: items,
         itunes_author: '华尔街见闻',
         image: 'https://static.wscn.net/wscn/_static/favicon.png',
+        allowEmpty: true,
     };
 }

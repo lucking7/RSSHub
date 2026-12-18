@@ -17,6 +17,7 @@ export const fallbackIds = {
     SearchTimeline: 'BGd0T_j7oVwlW5U79tO_0A',
     ListLatestTweetsTimeline: 'jW040BLUjh8X6Tw2ODQufA',
     TweetDetail: '559hs_YZNV4IgA3Z6zIIuw',
+    AudioSpaceById: 'ipEqgz4P_bZCGY3fBnfsxQ',
 };
 
 const operationNames = Object.keys(fallbackIds);
@@ -41,8 +42,8 @@ async function fetchAndExtractIds(): Promise<Record<string, string>> {
 let resolvePromise: Promise<Record<string, string>> | null = null;
 
 export async function resolveQueryIds(): Promise<Record<string, string>> {
-    // Check cache first
-    const cached = await cache.get(CACHE_KEY);
+    // Check cache first (do not renew TTL on read so stale IDs expire and refresh)
+    const cached = await cache.get(CACHE_KEY, false);
     if (cached) {
         try {
             const parsed: Record<string, string> = JSON.parse(cached);

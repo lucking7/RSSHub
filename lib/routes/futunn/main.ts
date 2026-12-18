@@ -1,15 +1,16 @@
-import { load } from 'cheerio';
-
 import type { Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
+import { isOnSite } from '@/utils/valid-host';
 
 import { applySourceImportance } from '../_finance/source-importance';
 import { renderDescription } from './templates/description';
+import { getArticle } from './utils';
 
 export const route: Route = {
-    path: ['/main', '/'],
+    path: '/main',
     categories: ['finance'],
     example: '/futunn/main',
     features: {
@@ -27,7 +28,7 @@ export const route: Route = {
 };
 
 async function handler(ctx) {
-    const limit = ctx.req.query('limit') ? Number.parseInt(ctx.req.query('limit')) : 48;
+    const limit = getRouteLimit(ctx, 48);
 
     const rootUrl = 'https://news.futunn.com';
     const currentUrl = `${rootUrl}/main`;
@@ -38,7 +39,7 @@ async function handler(ctx) {
         url: apiUrl,
     });
 
-    let items = response.data.data.list.map((item) =>
+    const list = response.data.data.list.map((item) =>
         applySourceImportance(
             {
                 title: item.title,
@@ -77,23 +78,19 @@ async function handler(ctx) {
         )
     );
 
-    items = await Promise.all(
-        items.map((item) =>
+    const items = await Promise.all(
+        list.map((item) =>
             cache.tryGet(item.link, async () => {
-                if (/news\.futunn\.com/.test(item.link)) {
-                    const detailResponse = await got({
-                        method: 'get',
-                        url: item.link,
-                    });
-
-                    const content = load(detailResponse.data);
+                // only follow links on the site itself
+                if (isOnSite(item.link, 'news.futunn.com')) {
+                    const content = await getArticle(item.link);
 
                     content('.futu-news-time-stamp').remove();
                     content('.nnstock').each((_, el) => {
                         content(el).replaceWith(`<a href="${content(el).attr('href')}">${content(el).text().replaceAll('$', '')}</a>`);
                     });
 
-                    item.description = content('.origin_content').html();
+                    item.description = content('.origin_content').html() || item.description;
                     const detailCategories = [
                         ...content('.news__from-topic__title')
                             .toArray()

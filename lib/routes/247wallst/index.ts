@@ -5,7 +5,7 @@ import NotFoundError from '@/errors/types/not-found';
 import type { Language, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 const rootUrl = 'https://247wallst.com';
 const apiUrl = `${rootUrl}/wp-json/wp/v2`;

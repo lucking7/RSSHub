@@ -50,7 +50,8 @@ export const applySourceImportance = <T extends DataItem>(item: T, signals: Sour
     const display = displayLevel ? levelDisplay[displayLevel] : undefined;
     const title = display && item.title && !item.title.startsWith(display.prefix) ? `${display.prefix}${item.title}` : item.title;
     const importanceCategories = sourceImportance.flatMap((signal) => (signal.normalized && signal.normalized !== 'normal' ? [levelDisplay[signal.normalized].category] : []));
-    const category = item.category || importanceCategories.length > 0 ? [...new Set([...(item.category ?? []), ...importanceCategories])] : undefined;
+    const existingCategories = Array.isArray(item.category) ? item.category : item.category ? [item.category] : [];
+    const category = item.category || importanceCategories.length > 0 ? [...new Set([...existingCategories, ...importanceCategories])] : undefined;
 
     return {
         ...item,

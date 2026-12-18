@@ -8,7 +8,7 @@ function formatChange(change: number | string | null | undefined): { color: stri
     if (change === null || change === undefined) {
         return null;
     }
-    const num = typeof change === 'string' ? Number.parseFloat(change.replace('%', '')) : change;
+    const num = typeof change === 'string' ? Number(change.replace('%', '')) : change;
     if (Number.isNaN(num)) {
         return null;
     }

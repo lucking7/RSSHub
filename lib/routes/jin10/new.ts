@@ -4,7 +4,8 @@ import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
 
-import { isJin10AdFeedItem, isJin10PromotionalItem, type Jin10RawItem } from './filters';
+import type { Jin10RawItem } from './filters';
+import { isJin10AdFeedItem, isJin10PromotionalItem } from './filters';
 import { attachJin10HotLabels } from './hot';
 import { CHANNEL_MAP, mapClassicJin10FlashItem } from './utils';
 
@@ -104,7 +105,7 @@ async function handler(ctx): Promise<Data> {
                     Referer: 'https://www.jin10.com/',
                 },
                 searchParams: {
-                    t: Date.now(),
+                    t: Temporal.Now.instant().epochMilliseconds,
                 },
             });
             return attachJin10HotLabels(parseFlashData(response));
@@ -154,5 +155,6 @@ async function handler(ctx): Promise<Data> {
         language: channelFilter === 5 ? 'en' : 'zh-CN',
         image: 'https://www.jin10.com/favicon.ico',
         author: '金十数据',
+        allowEmpty: importantFilter === 1,
     };
 }

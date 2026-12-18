@@ -2,7 +2,7 @@ import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 const KAIPANLA_CACHE_TTL = 1;
 const escapeHtml = (value: unknown): string =>
@@ -72,8 +72,9 @@ async function handler(): Promise<Data> {
     }
     const sourceDateText = String(sourceDate);
     const sourceDateNumber = typeof sourceDate === 'number' || (typeof sourceDate === 'string' && /^\d+(?:\.\d+)?$/.test(sourceDateText)) ? Number(sourceDate) : NaN;
-    const sourceDateValue = Number.isFinite(sourceDateNumber) ? new Date(sourceDateNumber > 1e12 ? sourceDateNumber : sourceDateNumber * 1000) : new Date(sourceDateText);
-    if (Number.isNaN(sourceDateValue.getTime())) {
+    const sourceDateValue = !Number.isNaN(sourceDateNumber) && sourceDateNumber !== Infinity && sourceDateNumber !== -Infinity ? (sourceDateNumber > 1e12 ? sourceDateNumber : sourceDateNumber * 1000) : sourceDateText;
+    const pubDate = parseDate(sourceDateValue);
+    if (!pubDate) {
         throw new TypeError('开盘啦涨停表现数据源日期无效');
     }
 
@@ -84,7 +85,7 @@ async function handler(): Promise<Data> {
         }
         return Number(value);
     });
-    if (values.some((value) => !Number.isFinite(value))) {
+    if (values.some((value) => Number.isNaN(value) || value === Infinity || value === -Infinity)) {
         throw new Error('开盘啦涨停表现 info 含非法数值');
     }
     const [yiBan, erBan, sanBan, gaoBan, yiBanRate, erBanRate, sanBanRate, gaoBanRate, yiBanSeal, erBanSeal, sanBanSeal] = values;
@@ -93,16 +94,7 @@ async function handler(): Promise<Data> {
     const totalZt = yiBan + erBan + sanBan + gaoBan;
     const avgSealRate = ((yiBanRate + erBanRate + sanBanRate + gaoBanRate) / 4).toFixed(2);
 
-    let sentiment = '中性';
-    if (Number(avgSealRate) >= 80 && gaoBan > 5) {
-        sentiment = '极强';
-    } else if (Number(avgSealRate) >= 60) {
-        sentiment = '偏强';
-    } else if (Number(avgSealRate) >= 40) {
-        sentiment = '中性';
-    } else {
-        sentiment = '偏弱';
-    }
+    const sentiment = Number(avgSealRate) >= 80 && gaoBan > 5 ? '极强' : Number(avgSealRate) >= 60 ? '偏强' : Number(avgSealRate) >= 40 ? '中性' : '偏弱';
 
     const title = `涨停表现：${sentiment} (平均封板率${avgSealRate}%)`;
 
@@ -165,7 +157,7 @@ async function handler(): Promise<Data> {
             {
                 title,
                 description,
-                pubDate: parseDate(sourceDateValue),
+                pubDate,
                 link: 'https://www.longhuvip.com/',
                 guid: `kaipanla:zt-expression:${sourceDateText}:${info.join('|')}`,
                 author: '开盘啦',

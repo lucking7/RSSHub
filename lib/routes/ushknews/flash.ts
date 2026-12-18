@@ -50,7 +50,7 @@ export async function handler(ctx): Promise<Data> {
     const { apiChannel, name } = resolveUshknewsChannel(ctx.req.param('channel'));
     const limitQuery = ctx.req.query('limit');
     const parsedLimit = limitQuery ? Math.trunc(Number(limitQuery)) : 50;
-    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50;
+    const limit = !Number.isNaN(parsedLimit) && parsedLimit !== Infinity && parsedLimit > 0 ? parsedLimit : 50;
     const extraCategories = apiChannel ? [name] : [];
 
     const rawItems: UshknewsFlashItem[] = await cache.tryGet(

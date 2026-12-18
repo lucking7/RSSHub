@@ -1,6 +1,8 @@
+import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Language, Route } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 
@@ -11,7 +13,7 @@ export const route: Route = {
     categories: ['finance'],
     example: '/futunn/live',
     parameters: {
-        category: {
+        lang: {
             description: '通知语言',
             default: 'Mandarin',
             options: [
@@ -54,11 +56,14 @@ export const route: Route = {
 };
 
 async function handler(ctx) {
-    const limit = ctx.req.query('limit') ? Number.parseInt(ctx.req.query('limit')) : 30;
+    const limit = getRouteLimit(ctx, 30);
     const lang = ctx.req.param('lang') ?? 'Mandarin';
+    if (!['Mandarin', 'Cantonese', 'English'].includes(lang)) {
+        throw new InvalidParameterError('lang must be Mandarin, Cantonese, or English.');
+    }
 
     const rootUrl = 'https://news.futunn.com';
-    const link = `${rootUrl}/main${lang === 'Mandarin' ? '' : lang === 'Cantonese' ? '/hk' : '/en'}/live`;
+    const link = `${rootUrl}${lang === 'Mandarin' ? '' : lang === 'Cantonese' ? '/hk' : '/en'}/main/live`;
     const apiUrl = `${rootUrl}/news-site-api/main/get-flash-list?pageSize=${limit}`;
 
     const response = await got({

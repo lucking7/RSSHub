@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
-
 import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { sha256 } from '@/utils/hash';
+import { parseDate } from '@/utils/time';
 
-import { renderSectorAndStockCards, type StockItem } from '../_finance/stock-card';
+import type { StockItem } from '../_finance/stock-card';
+import { renderSectorAndStockCards } from '../_finance/stock-card';
 
 const CACHE_TTL = 1;
 const NEWS_API = 'https://apparticle.kaipanhong.com/w1/api/index.php';
@@ -42,19 +42,22 @@ const apiPost = async (url: string, form: Record<string, string>): Promise<Recor
     return data;
 };
 
-const sourceTime = (value: unknown): Date => {
+const isFiniteNumber = (value: number) => !Number.isNaN(value) && value !== Infinity && value !== -Infinity;
+
+const sourceTime = (value: unknown): Temporal.Instant => {
     if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '' || typeof value === 'boolean') {
         throw new Error('开盘红数据缺少有效源时间');
     }
     const seconds = Number(value);
-    if (!Number.isFinite(seconds) || seconds <= 0) {
+    if (!isFiniteNumber(seconds) || seconds <= 0) {
         throw new Error('开盘红数据缺少有效源时间');
     }
     const milliseconds = seconds > 1e12 ? seconds : seconds * 1000;
-    if (!Number.isFinite(new Date(milliseconds).getTime())) {
+    const instant = isFiniteNumber(milliseconds) ? parseDate(milliseconds) : undefined;
+    if (!instant) {
         throw new TypeError('开盘红数据源时间无效');
     }
-    return parseDate(milliseconds);
+    return instant;
 };
 
 const listOrError = (data: Record<string, any>, key: string): any[] => {
@@ -64,19 +67,19 @@ const listOrError = (data: Record<string, any>, key: string): any[] => {
     return data[key];
 };
 
-const validId = (value: unknown): boolean => (typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && Number.isFinite(value));
+const validId = (value: unknown): boolean => (typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && isFiniteNumber(value));
 const validText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
 const numericChange = (value: unknown): number | undefined => {
     if (typeof value === 'number') {
-        return Number.isFinite(value) ? value : undefined;
+        return isFiniteNumber(value) ? value : undefined;
     }
     if (typeof value !== 'string' || !/^[-+]?\d+(?:\.\d+)?%?$/.test(value.trim())) {
         return undefined;
     }
     const number = Number(value.replace(/%$/, ''));
-    return Number.isFinite(number) ? number : undefined;
+    return isFiniteNumber(number) ? number : undefined;
 };
-const fingerprint = (value: string): string => createHash('sha256').update(value).digest('hex');
+const fingerprint = (value: string): string => sha256(value);
 
 const liveImage = (value: unknown): string => {
     const image = safeUrl(value, '');

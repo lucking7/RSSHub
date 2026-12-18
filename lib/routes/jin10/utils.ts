@@ -1,6 +1,7 @@
+import { load } from 'cheerio';
+
 import type { DataItem } from '@/types';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 import type { Jin10RawItem } from './filters';
@@ -15,6 +16,46 @@ export const CHANNEL_MAP: Record<number, string> = {
     4: 'A股',
     5: '英文',
 };
+
+const rLeadingTitle = /^((?:<[^>]+>)*)【(.*?)】/;
+const rBrTag = /<br\s*\/?>/gi;
+const rTrailingOpenTag = /<([a-z][a-z0-9]*)(?:\s[^>]*)?>\s*$/i;
+const rLeadingCloseTag = /^\s*<\/([a-z][a-z0-9]*)>\s*/i;
+
+const stripHtml = (html: string) => {
+    const trimmed = html.trim();
+    if (!trimmed || (!trimmed.includes('<') && !trimmed.includes('&'))) {
+        return trimmed;
+    }
+    return load(trimmed.replaceAll(rBrTag, ' '), null, false).text().trim();
+};
+
+const stripLeadingBracket = (html: string, prefixTags: string, matchedLength: number) => {
+    let prefix = prefixTags;
+    let rest = html.slice(matchedLength);
+
+    // Peel matching empty wrapper tags (e.g. <b></b> or <p><b></b></p>) left by removing 【...】.
+    while (prefix) {
+        const openMatch = prefix.match(rTrailingOpenTag);
+        const closeMatch = rest.match(rLeadingCloseTag);
+        if (!openMatch || !closeMatch || openMatch[1].toLowerCase() !== closeMatch[1].toLowerCase()) {
+            break;
+        }
+        prefix = prefix.slice(0, openMatch.index);
+        rest = rest.slice(closeMatch[0].length);
+    }
+
+    return prefix + rest;
+};
+
+export const extractFlashData = (response: { data?: Jin10RawItem[] }): Jin10RawItem[] => {
+    if (!Array.isArray(response?.data)) {
+        throw new TypeError('Jin10 API returned an unexpected response');
+    }
+    return response.data;
+};
+
+export const hasFlashContent = (item: Jin10RawItem) => item.type !== 1 && Boolean(stripHtml(item.data?.content ?? '') || item.data?.pic || stripHtml(item.data?.title ?? '') || stripHtml(item.data?.vip_title ?? ''));
 
 export const buildFlashLink = (item: Jin10RawItem) => item.data?.source_link || item.data?.link || (item.id ? `${FLASH_DETAIL_PREFIX}/${item.id}` : undefined);
 
@@ -52,20 +93,35 @@ export type FlashDescriptionInput = {
 };
 
 export const splitJin10FlashText = (item: Jin10RawItem, keepBrackets = false): { title: string; body: string } => {
-    const content = item.data?.content ?? '';
-    const titleMatch = content.match(/^【([^】]+)】/);
-    if (titleMatch) {
+    const data = item.data ?? {};
+    const rawContent = data.content ?? '';
+    let body = rawContent;
+
+    const dedicatedTitle = stripHtml(data.title ?? '');
+    const titleMatch = rawContent.match(rLeadingTitle);
+    const bracketTitle = titleMatch ? stripHtml(titleMatch[2]) : '';
+    const vipTitle = stripHtml(data.vip_title ?? '');
+
+    if (dedicatedTitle) {
+        if (titleMatch && bracketTitle === dedicatedTitle) {
+            body = stripLeadingBracket(rawContent, titleMatch[1], titleMatch[0].length);
+        }
+        return { title: dedicatedTitle, body };
+    }
+
+    if (bracketTitle) {
+        body = stripLeadingBracket(rawContent, titleMatch![1], titleMatch![0].length);
         return {
-            title: keepBrackets ? `【${titleMatch[1]}】` : titleMatch[1],
-            body: content.replace(titleMatch[0], '').trim(),
+            title: keepBrackets ? `【${bracketTitle}】` : bracketTitle,
+            body: body.trim(),
         };
     }
 
-    const fallback = item.data?.title || item.data?.vip_title || content;
-    return {
-        title: fallback.replaceAll(/<[^>]+>/g, '').trim(),
-        body: content,
-    };
+    if (vipTitle) {
+        return { title: vipTitle, body };
+    }
+
+    return { title: stripHtml(rawContent), body: rawContent };
 };
 
 export const splitJin10BracketTitle = (item: Jin10RawItem): { title: string; body: string } => splitJin10FlashText(item);
@@ -126,10 +182,11 @@ export const mapClassicJin10FlashItem = (
         extraCategories?: string[];
     }
 ): DataItem => {
-    const { title, body } = splitJin10FlashText(item, options.keepBrackets);
+    const { title: parsedTitle, body } = splitJin10FlashText(item, options.keepBrackets);
     const isImportant = item.important === 1;
     const images = collectFlashImages(item);
     const [firstImage] = images;
+    const title = parsedTitle || (firstImage ? '[图片]' : '');
     const category = withJin10HotCategory([...new Set([...extractFlashCategories(item, { includeChannels: options.includeChannels }), ...(options.extraCategories ?? [])])], item.hot);
 
     return applySourceImportance(
@@ -142,7 +199,7 @@ export const mapClassicJin10FlashItem = (
                 sourceLink: item.data?.source_link,
                 images,
             }),
-            pubDate: timezone(parseDate(item.time!), 8),
+            pubDate: parseDate(item.time ?? '', 8),
             link: options.link ?? buildFlashLink(item),
             guid: `${options.guidPrefix}${item.id}`,
             category,

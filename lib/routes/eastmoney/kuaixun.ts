@@ -1,10 +1,10 @@
 import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
-import { renderSectorAndStockCards, type StockItem } from '../_finance/stock-card';
+import type { StockItem } from '../_finance/stock-card';
+import { renderSectorAndStockCards } from '../_finance/stock-card';
 
 const categories = {
     '100': '焦点',
@@ -136,7 +136,7 @@ async function handler(ctx): Promise<Data> {
             fastColumn: isZhibo ? '' : category || '102',
             sortEnd: '',
             pageSize: limit,
-            req_trace: Date.now(),
+            req_trace: Temporal.Now.instant().epochMilliseconds,
             callback: 'jQuery',
         },
         headers: {
@@ -223,7 +223,8 @@ async function handler(ctx): Promise<Data> {
             title = content.slice(0, 50).replaceAll(/<[^>]+>/g, '');
         }
 
-        const pubDate = timezone(parseDate(item.showTime || item.publishTime), 8);
+        const timeSource = item.showTime || item.publishTime;
+        const pubDate = timeSource ? parseDate(timeSource, 8) : undefined;
 
         const link = `https://finance.eastmoney.com/a/${id}.html`;
 
@@ -240,18 +241,19 @@ async function handler(ctx): Promise<Data> {
 
             for (const stockCode of item.stockList) {
                 const info = stockMap[stockCode];
-                if (info) {
-                    const [market, code] = stockCode.split('.', 2);
-                    const si: StockItem = {
-                        name: info.name,
-                        code,
-                        change: info.change,
-                    };
-                    if (market === '0' || market === '90') {
-                        sectors.push(si);
-                    } else {
-                        stocks.push(si);
-                    }
+                if (!info) {
+                    continue;
+                }
+                const [market, code] = stockCode.split('.', 2);
+                const si: StockItem = {
+                    name: info.name,
+                    code,
+                    change: info.change,
+                };
+                if (market === '0' || market === '90') {
+                    sectors.push(si);
+                } else {
+                    stocks.push(si);
                 }
             }
 

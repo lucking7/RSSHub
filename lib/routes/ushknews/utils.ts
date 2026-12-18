@@ -1,7 +1,6 @@
 import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { DataItem } from '@/types';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 
@@ -255,7 +254,7 @@ export const mapUshknewsFlashItem = (item: UshknewsFlashItem, extraCategories: s
             description: buildHtmlDescription({ body, images }),
             link,
             guid: `ushknews:flash:${item.id}`,
-            ...(pubDateRaw && { pubDate: timezone(parseDate(pubDateRaw), 8) }),
+            ...(pubDateRaw && { pubDate: parseDate(pubDateRaw, 8) }),
             author: source || '美港电讯',
             category: extractUshknewsCategories(item, extra),
             ...(firstImage && {
@@ -283,7 +282,7 @@ export const mapUshknewsRiliItem = (item: UshknewsRiliItem): DataItem | undefine
     }
     const unit = isUshknewsBlank(item.unit) ? '' : ` ${item.unit}`;
     const body = `实际 ${formatUshknewsValue(item.actual)}${unit}，预期 ${formatUshknewsValue(item.consensus)}，前值 ${formatUshknewsValue(item.previous)}`;
-    const pubDate = item.timestr ? parseDate(item.timestr) : item.datetime ? timezone(parseDate(item.datetime), 8) : undefined;
+    const pubDate = item.timestr ? parseDate(item.timestr) : item.datetime ? parseDate(item.datetime, 8) : undefined;
     const status = isUshknewsBlank(item.status_name) ? '' : item.status_name;
 
     return applySourceImportance(
@@ -320,7 +319,7 @@ export const mapUshknewsEventItem = (item: UshknewsEventItem): DataItem | undefi
             description: buildHtmlDescription({ body: place }),
             link: (item.url && !isUshknewsBlank(item.url) ? item.url : undefined) || ushknewsItemLink(item.id),
             guid: `ushknews:event:${item.id}`,
-            ...(item.datetime && { pubDate: timezone(parseDate(item.datetime), 8) }),
+            ...(item.datetime && { pubDate: parseDate(item.datetime, 8) }),
             author: '美港电讯',
             category: ['事件', item.country].filter((value): value is string => Boolean(value)),
         },

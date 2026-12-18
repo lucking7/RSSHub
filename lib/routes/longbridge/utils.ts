@@ -1,7 +1,7 @@
 import type { DataItem } from '@/types';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
 import parser from '@/utils/rss-parser';
+import { parseDate } from '@/utils/time';
 
 export const API_BASE = 'https://m.lbkrs.com/api/forward';
 
@@ -22,13 +22,9 @@ export const API_HEADERS_JSON = {
 
 export const cleanText = (value?: string): string => (value || '').replaceAll(/\s+/g, ' ').trim();
 
-export const parseRssDate = (value?: string): Date | undefined => {
+export const parseRssDate = (value?: string): Temporal.Instant | undefined => {
     const dateText = cleanText(value);
-    if (!dateText) {
-        return undefined;
-    }
-    const date = parseDate(dateText);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    return dateText ? parseDate(dateText) : undefined;
 };
 
 const NEWS_ID_RE = /\/news\/(?:post\/)?(\d+)(?:[/?#]|$)/;
@@ -36,7 +32,7 @@ export const FLASH_GUID_PREFIX = 'longbridge-flash-';
 const OFFICIAL_NEWS_LINK_PREFIX = 'https://longbridge.com/news/';
 
 export const getNewsId = (link?: string, fallbackId?: string | number): string | undefined => {
-    const fromUrl = cleanText(link).match(NEWS_ID_RE)?.[1];
+    const fromUrl = NEWS_ID_RE.exec(cleanText(link))?.[1];
     if (fromUrl) {
         return fromUrl;
     }

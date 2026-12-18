@@ -2,11 +2,11 @@ import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
-import timezone from '@/utils/timezone';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../../_finance/source-importance';
-import { renderSectorAndStockCards, type StockItem } from '../../_finance/stock-card';
+import type { StockItem } from '../../_finance/stock-card';
+import { renderSectorAndStockCards } from '../../_finance/stock-card';
 
 const NEWSLIST_CACHE_TTL = 1;
 const NEWS_DETAIL_URL = 'https://wzq.tenpay.com/mp/v1/information/detail.shtml';
@@ -106,7 +106,7 @@ async function handler(ctx): Promise<Data> {
     };
 
     let hotLabels: any[] = [];
-    let collected: any[] = [];
+    let collected: any[];
 
     try {
         const data = await cache.tryGet(
@@ -179,17 +179,18 @@ async function handler(ctx): Promise<Data> {
 
             const lines = stockResponse.data.split('\n');
             for (const line of lines) {
-                const match = line.match(/v_([^=]+)="([^"]+)"/);
-                if (match) {
-                    const code = match[1];
-                    const fields = match[2].split('~');
-                    if (fields.length > 5) {
-                        stockMap[code] = {
-                            name: fields[1], // stock name
-                            price: fields[3], // last price
-                            change: fields[32] || fields[5], // change percent (32 preferred, 5 fallback)
-                        };
-                    }
+                const match = /v_([^=]+)="([^"]+)"/.exec(line);
+                if (!match) {
+                    continue;
+                }
+                const code = match[1];
+                const fields = match[2].split('~');
+                if (fields.length > 5) {
+                    stockMap[code] = {
+                        name: fields[1], // stock name
+                        price: fields[3], // last price
+                        change: fields[32] || fields[5], // change percent (32 preferred, 5 fallback)
+                    };
                 }
             }
         } catch {
@@ -200,7 +201,7 @@ async function handler(ctx): Promise<Data> {
     const items = collected.slice(0, limit).map((item) => {
         const content = item.new_content || item.content || '';
         const newsId = item.id;
-        const pubDate = timezone(parseDate(item.publish_time * 1000), 8);
+        const pubDate = parseDate(item.publish_time * 1000);
 
         const title =
             item.new_title ||

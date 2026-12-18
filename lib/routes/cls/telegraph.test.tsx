@@ -44,7 +44,7 @@ describe('/cls/telegraph', () => {
                     },
                 ],
             },
-        } as any);
+        });
 
         const result = asData(
             await route.handler({
@@ -144,7 +144,7 @@ describe('/cls/telegraph', () => {
                     },
                 ],
             },
-        } as any);
+        });
 
         const result = asData(
             await route.handler({
@@ -184,7 +184,7 @@ describe('/cls/telegraph', () => {
                     },
                 ],
             },
-        } as any);
+        });
 
         const result = asData(
             await route.handler({
@@ -259,7 +259,7 @@ describe('/cls/telegraph', () => {
                     },
                 ],
             },
-        } as any);
+        });
 
         const result = asData(
             await route.handler({
@@ -297,7 +297,7 @@ describe('/cls/telegraph', () => {
                     },
                 ],
             },
-        } as any);
+        });
 
         const result = asData(
             await route.handler({

@@ -16,7 +16,7 @@ const getSearchParams = (moreParams?: Record<string, string | number | boolean |
     const mergedParams = Object.entries({ ...params, ...moreParams });
     for (const [key, value] of mergedParams) {
         if (value !== undefined) {
-            searchParams.append(key, String(value));
+            searchParams.append(key, value);
         }
     }
     searchParams.sort();
@@ -76,7 +76,7 @@ const toStockItem = (s: any): StockItem => ({
 });
 
 function extractTitle(content: string): string {
-    const match = content.match(/^【([^】]+)】/);
+    const match = /^【([^】]+)】/.exec(content);
     return match ? match[1] : '';
 }
 
@@ -85,10 +85,7 @@ function stripTitlePrefix(content: string): string {
 }
 
 function isPromotionalContent(content: string): boolean {
-    if (typeof content !== 'string') {
-        return false;
-    }
-    if (!content) {
+    if (typeof content !== 'string' || !content) {
         return false;
     }
 
@@ -96,11 +93,7 @@ function isPromotionalContent(content: string): boolean {
 
     const promotionalPatterns = [/点击.*(阅读|观看|查看)/, /(阅读|观看).*直播中/, /›\s*还有.*行情.*直播/, /直播中.*点击/, /扫码.*(进群|关注|下载)/];
 
-    if (strongKeywords.some((kw) => content.includes(kw))) {
-        return true;
-    }
-
-    if (promotionalPatterns.some((pattern) => pattern.test(content))) {
+    if (strongKeywords.some((kw) => content.includes(kw)) || promotionalPatterns.some((pattern) => pattern.test(content))) {
         return true;
     }
 
@@ -126,11 +119,8 @@ const cleanAndFilter = (items: any[]) => {
         if (item.share_img && typeof item.share_img === 'string' && item.share_img.includes('vip')) {
             return false;
         }
-        if (Number(item.is_ad) === 1 || Number(item.is_fad) === 1 || item.is_ad === true || item.is_fad === true) {
-            return false;
-        }
         // Plain 直播 (live) news must not be dropped; only promotional copy that pairs 直播 with CTA markers.
-        if (isPromotionalContent(item.content || '')) {
+        if (Number(item.is_ad) === 1 || Number(item.is_fad) === 1 || item.is_ad === true || item.is_fad === true || isPromotionalContent(item.content || '')) {
             return false;
         }
         return true;

@@ -5,10 +5,11 @@ import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../../_finance/source-importance';
-import { renderSectorAndStockCards, type StockItem } from '../../_finance/stock-card';
+import type { StockItem } from '../../_finance/stock-card';
+import { renderSectorAndStockCards } from '../../_finance/stock-card';
 
 const toStockItemsWithQuotes = (items: any[], quotes: Record<string, { name: string; change: number }>): StockItem[] =>
     items
@@ -335,84 +336,86 @@ async function fetchStockQuotes(stockInfoList: Array<{ market: string; symbol: s
                     const symbolMatch = line.match(/hq_str_(\w+)=/);
                     const dataMatch = line.match(/"([^"]+)"/);
 
-                    if (symbolMatch && dataMatch) {
-                        const apiSymbol = symbolMatch[1];
-                        const data = dataMatch[1].split(',');
-                        const originalSymbol = symbolMap.get(apiSymbol);
+                    if (!symbolMatch || !dataMatch) {
+                        continue;
+                    }
 
-                        if (!originalSymbol || data.length < 2) {
-                            continue;
+                    const apiSymbol = symbolMatch[1];
+                    const data = dataMatch[1].split(',');
+                    const originalSymbol = symbolMap.get(apiSymbol);
+
+                    if (!originalSymbol || data.length < 2) {
+                        continue;
+                    }
+
+                    const name = data[0];
+                    let changePercent: number | undefined;
+
+                    if (apiSymbol.startsWith('gb_')) {
+                        // US: data[2] is the change percent
+                        const change = Number(data[2]);
+                        if (!Number.isNaN(change)) {
+                            changePercent = change;
                         }
-
-                        const name = data[0];
-                        let changePercent: number | undefined;
-
-                        if (apiSymbol.startsWith('gb_')) {
-                            // US: data[2] is the change percent
-                            const change = Number(data[2]);
+                    } else if (apiSymbol.startsWith('hk')) {
+                        // HK: data[8] is the change percent
+                        if (data.length >= 9) {
+                            const change = Number(data[8]);
                             if (!Number.isNaN(change)) {
                                 changePercent = change;
                             }
-                        } else if (apiSymbol.startsWith('hk')) {
-                            // HK: data[8] is the change percent
-                            if (data.length >= 9) {
-                                const change = Number(data[8]);
-                                if (!Number.isNaN(change)) {
-                                    changePercent = change;
-                                }
+                        }
+                    } else if (
+                        (apiSymbol.startsWith('sh') || apiSymbol.startsWith('sz')) && // A-shares: change from data[2] (prev close) and data[3] (last)
+                        data.length >= 4
+                    ) {
+                        const prevClose = Number(data[2]);
+                        const currentPrice = Number(data[3]);
+                        if (prevClose > 0 && !Number.isNaN(currentPrice)) {
+                            changePercent = ((currentPrice - prevClose) / prevClose) * 100;
+                        }
+                    } else if (apiSymbol.startsWith('fx_')) {
+                        // FX: data[11] is change as a decimal (e.g. -0.0017); multiply by 100
+                        if (data.length >= 12) {
+                            const change = Number(data[11]);
+                            if (!Number.isNaN(change)) {
+                                changePercent = change * 100;
                             }
-                        } else if (
-                            (apiSymbol.startsWith('sh') || apiSymbol.startsWith('sz')) && // A-shares: change from data[2] (prev close) and data[3] (last)
-                            data.length >= 4
-                        ) {
+                        }
+                    } else if (apiSymbol.startsWith('nf_')) {
+                        // CN futures: data[2] prev close, data[7] last
+                        if (data.length >= 8) {
                             const prevClose = Number(data[2]);
-                            const currentPrice = Number(data[3]);
+                            const currentPrice = Number(data[7]);
                             if (prevClose > 0 && !Number.isNaN(currentPrice)) {
                                 changePercent = ((currentPrice - prevClose) / prevClose) * 100;
                             }
-                        } else if (apiSymbol.startsWith('fx_')) {
-                            // FX: data[11] is change as a decimal (e.g. -0.0017); multiply by 100
-                            if (data.length >= 12) {
-                                const change = Number(data[11]);
-                                if (!Number.isNaN(change)) {
-                                    changePercent = change * 100;
-                                }
-                            }
-                        } else if (apiSymbol.startsWith('nf_')) {
-                            // CN futures: data[2] prev close, data[7] last
-                            if (data.length >= 8) {
-                                const prevClose = Number(data[2]);
-                                const currentPrice = Number(data[7]);
-                                if (prevClose > 0 && !Number.isNaN(currentPrice)) {
-                                    changePercent = ((currentPrice - prevClose) / prevClose) * 100;
-                                }
-                            }
-                        } else if (apiSymbol.startsWith('hf_')) {
-                            // Intl futures: data[2] prev close, data[0] last. data[7] is settlement, not last.
-                            if (data.length >= 3) {
-                                const prevClose = Number(data[2]);
-                                const currentPrice = Number(data[0]);
-                                if (prevClose > 0 && !Number.isNaN(currentPrice)) {
-                                    changePercent = ((currentPrice - prevClose) / prevClose) * 100;
-                                }
-                            }
-                        } else if (
-                            (apiSymbol.startsWith('si') || apiSymbol.startsWith('znb_')) && // Index: data[1] current, data[2] prev close
-                            data.length >= 3
-                        ) {
-                            const currentValue = Number(data[1]);
+                        }
+                    } else if (apiSymbol.startsWith('hf_')) {
+                        // Intl futures: data[2] prev close, data[0] last. data[7] is settlement, not last.
+                        if (data.length >= 3) {
                             const prevClose = Number(data[2]);
-                            if (prevClose > 0 && !Number.isNaN(currentValue)) {
-                                changePercent = ((currentValue - prevClose) / prevClose) * 100;
+                            const currentPrice = Number(data[0]);
+                            if (prevClose > 0 && !Number.isNaN(currentPrice)) {
+                                changePercent = ((currentPrice - prevClose) / prevClose) * 100;
                             }
                         }
-
-                        if (changePercent !== undefined) {
-                            quotes[originalSymbol] = {
-                                name,
-                                change: changePercent,
-                            };
+                    } else if (
+                        (apiSymbol.startsWith('si') || apiSymbol.startsWith('znb_')) && // Index: data[1] current, data[2] prev close
+                        data.length >= 3
+                    ) {
+                        const currentValue = Number(data[1]);
+                        const prevClose = Number(data[2]);
+                        if (prevClose > 0 && !Number.isNaN(currentValue)) {
+                            changePercent = ((currentValue - prevClose) / prevClose) * 100;
                         }
+                    }
+
+                    if (changePercent !== undefined) {
+                        quotes[originalSymbol] = {
+                            name,
+                            change: changePercent,
+                        };
                     }
                 }
 

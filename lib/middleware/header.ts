@@ -1,9 +1,9 @@
-import etagCalculate from 'etag';
+import { etag as etagCalculate } from 'etag';
 import type { Context, MiddlewareHandler } from 'hono';
-import { routePath } from 'hono/route';
 
 import { config } from '@/config';
 import type { Data } from '@/types';
+import { getMatchedRoutePath } from '@/utils/helpers';
 
 type CommonResponseHeaders = {
     'Access-Control-Allow-Methods': string;
@@ -25,7 +25,7 @@ if (config.nodeName) {
 
 const getRouteCacheTtl = (ctx: Context) => {
     const routeCacheTtl = ctx.get('routeCacheTtl');
-    return typeof routeCacheTtl === 'number' && Number.isFinite(routeCacheTtl) && routeCacheTtl > 0 ? routeCacheTtl : undefined;
+    return typeof routeCacheTtl === 'number' && routeCacheTtl > 0 && routeCacheTtl < Infinity ? routeCacheTtl : undefined;
 };
 
 function etagMatches(etag: string, ifNoneMatch: string | null) {
@@ -39,7 +39,7 @@ const middleware: MiddlewareHandler = async (ctx, next) => {
     ctx.header('Access-Control-Allow-Origin', config.allowOrigin || new URL(ctx.req.url).host);
 
     await next();
-    const rPath = routePath(ctx);
+    const rPath = getMatchedRoutePath(ctx);
     // Per-route routeCacheTtl is only set on ctx by the handler wrapper during next(), so Cache-Control must be (re)applied here.
     const routeCacheTtl = getRouteCacheTtl(ctx);
     if (routeCacheTtl) {

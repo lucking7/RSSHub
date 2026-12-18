@@ -5,7 +5,8 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data, Route } from '@/types';
 import cache from '@/utils/cache';
 import got from '@/utils/got';
-import { parseDate } from '@/utils/parse-date';
+import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
 
 import { applySourceImportance } from '../_finance/source-importance';
 
@@ -76,14 +77,14 @@ async function handler(ctx): Promise<Data> {
 
     const scoreRaw = ctx.req.param('score');
     const score = scoreRaw ? Math.trunc(Number(scoreRaw)) : 1;
-    if (!Number.isFinite(score) || score < 1) {
+    if (Number.isNaN(score) || score === Infinity || score === -Infinity || score < 1) {
         throw new InvalidParameterError(`Invalid score "${scoreRaw}". Use 1 (all) or 2 (important).`);
     }
 
     const rootUrl = 'https://wallstreetcn.com';
-    const apiRootUrl = 'https://api-one.wallstcn.com';
+    const apiRootUrl = 'https://api-one-wscn.awtmt.com';
     const currentUrl = `${rootUrl}/live/${category}`;
-    const limit = ctx.req.query('limit') ?? 100;
+    const limit = getRouteLimit(ctx, 100);
     const apiUrl = `${apiRootUrl}/apiv1/content/lives?channel=${category}-channel&limit=${limit}`;
 
     const rawItems = await cache.tryGet(
