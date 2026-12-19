@@ -34,6 +34,7 @@ export const route: Route = {
     },
     features: {
         supportRadar: true,
+        supportPodcast: true,
     },
     radar: [
         {
@@ -75,17 +76,31 @@ async function handler(ctx) {
     });
 
     const items = response.data.data.data.news.map((item) => {
-        // Audio output is disabled for now.
-        const title = item.title || item.content;
-        const category = item.quote.map((quote) => quote.name);
+        const audio = item.audioInfos.find((audio) => audio.language === lang && audio.audioUrl);
         return applySourceImportance(
             {
-                title,
+                title: item.title || item.content,
                 description: item.content,
                 link: item.detailUrl,
                 pubDate: parseDate(item.time * 1000),
-                category,
+                category: item.quote.map((quote) => quote.name),
                 itunes_item_image: item.pic,
+                ...(audio && {
+                    itunes_duration: audio.audioDuration,
+                    enclosure_url: audio.audioUrl,
+                    enclosure_type: 'audio/mpeg',
+                    media: {
+                        content: {
+                            url: audio.audioUrl,
+                            type: 'audio/mpeg',
+                            duration: audio.audioDuration,
+                            language: lang === 'Mandarin' ? 'zh-CN' : lang === 'Cantonese' ? 'zh-HK' : 'en',
+                        },
+                        thumbnail: {
+                            url: item.pic,
+                        },
+                    },
+                }),
             },
             item.level === undefined
                 ? []

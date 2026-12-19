@@ -9,6 +9,17 @@ import { parseDate } from '@/utils/time';
 import { renderDescription } from './templates/description';
 import { getSearchParams, rootUrl } from './utils';
 
+const audioMimeTypes = {
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    mp4: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    oga: 'audio/ogg',
+    wav: 'audio/wav',
+    flac: 'audio/flac',
+};
+
 const handler = async (ctx) => {
     const { id = '1103' } = ctx.req.param();
     const limit = getRouteLimit(ctx, 20);
@@ -86,10 +97,9 @@ const handler = async (ctx) => {
                 };
                 item.image = image;
                 item.banner = image;
-                // Audio enclosure is disabled for now; keep this block for later reuse.
-                // item.enclosure_url = data.audioUrl;
-                // item.enclosure_type = item.enclosure_url ? `audio/${item.enclosure_url.split(/\./).pop()}` : undefined;
-                // item.enclosure_title = title;
+                item.enclosure_url = data.audioUrl;
+                item.enclosure_type = item.enclosure_url ? audioMimeTypes[new URL(item.enclosure_url).pathname.split('.').pop()?.toLowerCase() ?? ''] : undefined;
+                item.enclosure_title = title;
 
                 return item;
             })
@@ -134,7 +144,7 @@ export const route: Route = {
         antiCrawler: false,
         supportRadar: true,
         supportBT: false,
-        supportPodcast: false,
+        supportPodcast: true,
         supportScihub: false,
     },
     radar: [

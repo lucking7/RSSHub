@@ -24,7 +24,7 @@ export const findOrphanFiles = async (): Promise<string[]> => {
     const orphans = candidates
         .map(({ absolute, relative }) => {
             if (relative.startsWith('lib/routes/')) {
-                return null;
+                return relative;
             }
             const dir = path.dirname(absolute);
             const base = path.basename(absolute).replace(/(?:\.worker)?\.(?:spec|test)\.[cm]?[jt]sx?$/, '');

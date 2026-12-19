@@ -3,7 +3,7 @@
 - Use `pnpm` only; `package.json` pins `pnpm@12.29.0` and Node `^26.13.0`.
 - After installing dependencies, CI runs `pnpm rb && pnpm exec patchright install chromium` before build/test.
 - Run `pnpm build:routes` after adding or changing route metadata; generated route assets are needed by builds/tests.
-- Focused route test: `pnpm vitest lib/routes/<namespace>/<file>.test.ts[x]`.
+- Focused test: `pnpm vitest <path/to/file.test.ts[x]>`.
 - Full local checks: `pnpm run format:check`, `pnpm run lint`, then `pnpm run vitest:coverage`.
 - `pnpm run test` is not just tests; it runs `format:check` first, then coverage.
 
